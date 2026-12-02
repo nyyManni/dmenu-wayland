@@ -106,10 +106,10 @@ void keyrepeat(struct dmenu_panel *panel) {
 
 void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 			  xkb_keysym_t sym, bool ctrl, bool shft) {
+	if (!panel->running || state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
+
 	char buf[8];
 	size_t len = strlen(text);
-
-	if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
 
 	if (ctrl) {
 		switch (xkb_keysym_to_lower(sym)) {
@@ -146,11 +146,11 @@ void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 		dmenu_close(panel);
 		fputs((sel && !shft) ? sel->text : text, stdout);
 		fflush(stdout);
-		break;
+		return;
 	case XKB_KEY_Escape:
 		retcode = EXIT_FAILURE;
 		dmenu_close(panel);
-		break;
+		return;
 	case XKB_KEY_Left:
 		if(cursor && (!sel || !sel->left)) {
 			cursor = nextrune(-1);
