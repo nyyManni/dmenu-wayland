@@ -98,19 +98,24 @@ def check(binary, runtime, env):
         expect(process, 0, b"hello")
         assert trace.read_bytes().count(b".key(") == 1, trace.read_text()
 
-    # Stop dispatch after the first key so the remaining keys and repeat are pending.
-    with menu(binary, candidates, trace, env, "-r") as process, sp.Popen(
-        ["wtype", "-s", "150", "-P", "l", "-s", "1400", "-k", "p",
-         "-k", "Return", "-k", "Escape", "-p", "l"], env=env,
+    # Keep a virtual keyboard connected so the seat retains keyboard capability.
+    with menu(binary, alpha_beta, trace, env, "-r") as process, sp.Popen(
+        ["wtype", "-s", "60000"], env=env,
     ) as keyboard:
-        still_open(process, trace, 2)
-        process.send_signal(signal.SIGSTOP)
         try:
-            assert keyboard.wait(timeout=5) == 0
+            wait_for(lambda: re.search(rb"wl_keyboard#\d+\.enter\(", trace.read_bytes()), trace)
+            process.send_signal(signal.SIGSTOP)
+            try:
+                _, status = os.waitpid(process.pid, os.WUNTRACED)
+                assert os.WIFSTOPPED(status)
+                # Escape must fail the test if l did not auto-accept.
+                keys("-k", "l", "-k", "Escape", "-k", "Return")
+            finally:
+                process.send_signal(signal.SIGCONT)
+            expect(process, 0, b"alpha")
+            assert len(re.findall(rb"wl_keyboard#\d+\.key\(", trace.read_bytes())) == 6
         finally:
-            process.send_signal(signal.SIGCONT)
-        expect(process, 0, b"alpha")
-        assert len(re.findall(rb"wl_keyboard#\d+\.key\(", trace.read_bytes())) == 8
+            keyboard.terminate()
 
 
 def main(binary):
