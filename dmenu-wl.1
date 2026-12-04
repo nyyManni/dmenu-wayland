@@ -78,7 +78,8 @@ defines the prompt to be displayed to the left of the input field.
 same as -p but don't wait for stdin - useful for a prompt with no selection options.
 .TP
 .B \-r
-Return as soon as a single match is found. i.e. don't wait for the user to press return.
+Return automatically when a keyboard edit to the query leaves exactly one match.
+The menu always opens first, even if it starts with only one match.
 .TP
 .BI \-fn " font"
 defines the font or font set used.

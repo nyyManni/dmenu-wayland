@@ -319,8 +319,12 @@ static void keyboard_leave(void *data, struct wl_keyboard *wl_keyboard,
 }
 
 static void keyboard_repeat(struct dmenu_panel *panel) {
+	if (!panel->running)
+		return;
 	if (panel->on_keyrepeat) {
 		panel->on_keyrepeat(panel);
+		if (!panel->running)
+			return;
 	}
 
 	struct itimerspec spec = { 0 };
@@ -332,12 +336,16 @@ static void keyboard_repeat(struct dmenu_panel *panel) {
 static void keyboard_key(void *data, struct wl_keyboard *wl_keyboard,
 		uint32_t serial, uint32_t time, uint32_t key, uint32_t _key_state) {
 	struct dmenu_panel *panel = data;
+	if (!panel->running)
+		return;
 
 	enum wl_keyboard_key_state key_state = _key_state;
 	xkb_keysym_t sym = xkb_state_key_get_one_sym(panel->keyboard.xkb_state, key + 8);
 	if (panel->on_keyevent) {
 		panel->on_keyevent(panel, key_state, sym, panel->keyboard.control,
 						   panel->keyboard.shift);
+		if (!panel->running)
+			return;
 
 		if (key_state == WL_KEYBOARD_KEY_STATE_PRESSED && panel->repeat_period >= 0) {
 			panel->repeat_key_state = key_state;
@@ -532,6 +540,7 @@ void dmenu_init_panel(struct dmenu_panel *panel, int32_t height, bool bottom) {
 		eprintf("cannot create timer fd\n");
 
 	panel->height = height;
+	panel->running = false;
 	panel->keyboard.control = false;
 	panel->on_keyevent = NULL;
 

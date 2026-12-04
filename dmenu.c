@@ -55,7 +55,7 @@ static int32_t panel_height = 20;
 
 static void appenditem(Item *item, Item **list, Item **last);
 static char *fstrstr(const char *s, const char *sub);
-static void insert(const char *s, ssize_t n);
+static bool insert(const char *s, ssize_t n);
 static void match(void);
 static size_t nextrune(int incr);
 static void readstdin(void);
@@ -86,15 +86,16 @@ static char *font = "Mono";
 
 static int (*fstrncmp)(const char *, const char *, size_t) = strncmp;
 
-void
+bool
 insert(const char *s, ssize_t n) {
-	if(strlen(text) + n > sizeof text - 1)
-		return;
+	if(!n || strlen(text) + n > sizeof text - 1)
+		return false;
 	memmove(text + cursor + n, text + cursor, sizeof text - cursor - MAX(n, 0));
 	if(n > 0)
 		memcpy(text + cursor, s, n);
 	cursor += n;
 	match();
+	return true;
 }
 
 void keyrepeat(struct dmenu_panel *panel) {
@@ -106,10 +107,11 @@ void keyrepeat(struct dmenu_panel *panel) {
 
 void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 			  xkb_keysym_t sym, bool ctrl, bool shft) {
+	if (!panel->running || state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
+
 	char buf[8];
 	size_t len = strlen(text);
-
-	if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
+	bool changed = false;
 
 	if (ctrl) {
 		switch (xkb_keysym_to_lower(sym)) {
@@ -146,11 +148,11 @@ void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 		dmenu_close(panel);
 		fputs((sel && !shft) ? sel->text : text, stdout);
 		fflush(stdout);
-		break;
+		return;
 	case XKB_KEY_Escape:
 		retcode = EXIT_FAILURE;
 		dmenu_close(panel);
-		break;
+		return;
 	case XKB_KEY_Left:
 		if(cursor && (!sel || !sel->left)) {
 			cursor = nextrune(-1);
@@ -185,7 +187,7 @@ void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 
 	case XKB_KEY_BackSpace:
 		if (cursor > 0)
-			insert(NULL, nextrune(-1) - cursor);
+			changed = insert(NULL, nextrune(-1) - cursor);
 		break;
 	case XKB_KEY_Delete:
 		if (cursor == len)
@@ -194,14 +196,21 @@ void keypress(struct dmenu_panel *panel, enum wl_keyboard_key_state state,
 		break;
 	case XKB_KEY_Tab:
 		if(!sel) return;
+		changed = strcmp(text, sel->text) != 0;
 		strncpy(text, sel->text, sizeof text);
 		cursor = strlen(text);
 		match();
 		break;
 	default:
 		if (xkb_keysym_to_utf8(sym, buf, 8)) {
-			insert(buf, strnlen(buf, 8));
+			changed = insert(buf, strnlen(buf, 8));
 		}
+	}
+	if (returnearly && changed && matches && !matches->right) {
+		dmenu_close(panel);
+		fputs(matches->text, stdout);
+		fflush(stdout);
+		return;
 	}
 	dmenu_draw(panel);
 }
@@ -532,10 +541,6 @@ match(void) {
 	/* calcoffsets(); */
 
 	leftmost = matches;
-
-    if(returnearly && !curr->right) {
-        /* handle_return(curr->text); */
-    }
 }
 
 size_t
@@ -599,7 +604,7 @@ usage(void) {
     printf("                                      input field\n");
     printf("  -po, --prompt-only  PROMPT        same as -p but don't wait for stdin\n");
     printf("                                      useful for a prompt with no menu\n");
-    printf("  -r,  --return-early               return as soon as a single match is found\n");
+    printf("  -r,  --return-early               return when a query edit leaves one match\n");
     printf("  -fn, --font-name FONT             font or font set to be used\n");
     printf("  -nb, --normal-background COLOR    normal background color\n");
     printf("                                      #RRGGBB and #RRGGBBAA supported\n");

@@ -6,7 +6,6 @@ Missing dmenu (for X) features:
 - Echo (non-interactive use)
 - Handling pagination
 - Vertical layout
-- Return-early
 - Control-Enter handling
 - Keyrepeat
 - Choice (-c) -mode
@@ -72,7 +71,7 @@ Display newline-separated input stdin as a menubar
                                       input field
     -po, --prompt-only  PROMPT        same as -p but don't wait for stdin
                                       useful for a prompt with no menu
-    -r,  --return-early               return as soon as a single match is found
+    -r,  --return-early               return when a query edit leaves one match
     -fn, --font-name FONT             font or font set to be used
     -nb, --normal-background COLOR    normal background color
                                       #RRGGBB and #RRGGBBAA supported
